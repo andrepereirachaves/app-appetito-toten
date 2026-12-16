@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self';"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configuração Pendente — Appetito Totem</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      user-select: none;
+    }
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 22px;
+      padding: 40px;
+      max-width: 660px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 26px;
+      margin-bottom: 12px;
+      color: #fb923c;
+    }
+    p {
+      font-size: 15px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    ul {
+      margin: 0 0 22px 20px;
+      color: #fecaca;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .meta {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #94a3b8;
+      word-break: break-all;
+    }
+    .hint {
+      margin-top: 18px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    code {
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h1>Totem aguardando configuração</h1>
+    <p>
+      Antes de iniciar o atendimento, configure a URL do cardápio e o slug do restaurante no arquivo local ou nas variáveis de ambiente descritas no README.
+    </p>
+    <ul id="config-errors"></ul>
+    <div id="config-path" class="meta"></div>
+    <p class="hint">
+      Saída administrativa: pressione <code>Ctrl + Shift + Alt + K</code> (ou <code>Cmd + Option + Shift + K</code> no macOS).
+    </p>
+  </main>
+  <script src="./config-error.js"></script>
+</body>
+</html>

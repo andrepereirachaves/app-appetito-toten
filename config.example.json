@@ -1,0 +1,7 @@
+{
+  "cardapioUrl": "",
+  "restaurantSlug": "",
+  "inactivitySeconds": 90,
+  "retrySeconds": 10,
+  "adminPasswordHash": ""
+}

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self';"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appetito Totem</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #111827 0%, #1f2937 100%);
+      color: #f9fafb;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      user-select: none;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 28px;
+      padding: 48px 40px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+    }
+    .icon {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 24px;
+      border-radius: 22px;
+      background: rgba(234, 88, 12, 0.16);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      color: #fb923c;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      line-height: 1.25;
+    }
+    p {
+      font-size: 17px;
+      color: #d1d5db;
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+    .status {
+      font-size: 15px;
+      color: #fdba74;
+      margin-bottom: 28px;
+      min-height: 22px;
+    }
+    button {
+      background: #ea580c;
+      color: #ffffff;
+      border: none;
+      border-radius: 16px;
+      padding: 18px 36px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    button:hover { background: #c2410c; }
+    button:active { transform: scale(0.98); }
+    button:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="icon" aria-hidden="true">!</div>
+    <h1>Cardápio temporariamente indisponível</h1>
+    <p>
+      Estamos sem conexão no momento. Aguarde alguns instantes enquanto restabelecemos o atendimento.
+    </p>
+    <div id="retry-status" class="status" role="status" aria-live="polite">
+      Preparando nova tentativa automática...
+    </div>
+    <button id="retry-btn" type="button">Tentar novamente</button>
+  </main>
+  <script src="./error.js"></script>
+</body>
+</html>

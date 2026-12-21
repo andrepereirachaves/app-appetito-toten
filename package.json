@@ -3,6 +3,7 @@
   "productName": "Appetito Totem",
   "version": "0.1.0",
   "description": "Casca Electron em modo quiosque do Appetito Totem: exibe o cardapio web do restaurante com seguranca, reinicio por inatividade e saida administrativa protegida.",
+  "homepage": "https://github.com/andrepereirachaves/app-appetito-toten",
   "main": "src/main/main.js",
   "private": true,
   "author": "Appetito",
@@ -13,7 +14,7 @@
     "lint": "eslint src test",
     "hash-password": "node src/cli/hash-password.js",
     "test": "node --test test/*.test.js",
-    "test:unit": "node --test test/config.test.js test/auth.test.js test/navigation.test.js test/inactivity.test.js test/retry.test.js",
+    "test:unit": "node --test test/config.test.js test/auth.test.js test/navigation.test.js test/inactivity.test.js test/retry.test.js test/assinatura.test.js",
     "test:e2e": "node --test test/kiosk.e2e.test.js",
     "build": "electron-builder --dir",
     "dist": "electron-builder",
@@ -24,9 +25,12 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "electron": "45.7.0",
-    "electron-builder": "26.18.0",
+    "electron-builder": "26.18.1",
     "eslint": "10.17.0",
     "globals": "17.15.0",
     "playwright-core": "1.66.0"
+  },
+  "overrides": {
+    "tar": "^8.1.9"
   }
 }

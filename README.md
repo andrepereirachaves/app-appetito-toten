@@ -130,7 +130,7 @@ npm test
 
 ## Como gerar build e instalador (Windows, Linux e macOS)
 
-A configuração de empacotamento fica em `electron-builder.yml` (o pipeline automatizado de distribuição é a tarefa **OC-14**).
+A configuração de empacotamento fica em `electron-builder.yml`. O pipeline automatizado de distribuição (**OC-14**) é o workflow `.github/workflows/instaladores.yml` do GitHub Actions, descrito ao final desta seção.
 
 ### Build empacotado sem instalador (teste local)
 
@@ -154,3 +154,100 @@ npm run build
   ```
 
 Os artefatos gerados ficam na pasta `dist/` (ignorada pelo Git).
+
+### Instaladores pelo GitHub Actions (OC-14)
+
+O workflow gera os três instaladores do mesmo código, um job por sistema
+(`windows-latest` → NSIS `.exe`; `ubuntu-latest` → `.AppImage` e `.deb`;
+`macos-latest` → `.dmg` x64/arm64), com Node fixado, `npm ci`, lint e
+testes unitários antes de empacotar. O E2E do Electron não roda no CI
+(exige interface gráfica); o pulo é registrado como aviso no log e o E2E
+continua obrigatório localmente antes do merge.
+
+Como disparar e baixar:
+
+1. Push na branch `feat/instaladores-ci-v2` dispara o workflow; também dá
+   para disparar manualmente em **Actions → Instaladores → Run workflow**
+   (`workflow_dispatch`).
+2. Baixe os artefatos da execução: `appetito-totem-win-v<versão>` (`.exe`),
+   `appetito-totem-linux-v<versão>` (`.AppImage` e `.deb`) e
+   `appetito-totem-mac-v<versão>` (`.dmg`), cada instalador com seu arquivo
+   `.sha256`. Se algum instalador não for gerado, o job falha.
+
+Conferir o checksum antes de instalar (o hash calculado precisa ser igual
+ao do arquivo `.sha256`):
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\Appetito-Totem-<versão>-win-x64.exe -Algorithm SHA256
+Get-Content .\Appetito-Totem-<versão>-win-x64.exe.sha256
+```
+
+```bash
+# Linux / macOS
+sha256sum -c Appetito-Totem-<versão>-linux-x64.AppImage.sha256
+shasum -a 256 -c Appetito-Totem-<versão>-mac-arm64.dmg.sha256
+```
+
+**Assinatura condicional (OC-15):** nenhum certificado, senha ou chave fica
+no repositório; sem os secrets cadastrados, os instaladores saem **não
+assinados** (ver seção de assinatura abaixo). Na primeira instalação o Windows mostra o alerta do SmartScreen e
+o macOS bloqueia pelo Gatekeeper; isso é esperado até haver assinatura e
+reputação. Depois de instalar, configure a URL do cardápio e o slug do
+restaurante no `config.json` local descrito em "Configuração de URL, Slug
+e Variáveis" acima.
+
+## Assinatura de código (OC-15) e instalação guiada
+
+O pipeline de instaladores assina **condicionalmente**: se os secrets de
+assinatura existirem no GitHub, o instalador sai assinado (e notarizado no
+Mac); se não existirem, sai **não assinado com aviso no log**, sem falhar o
+build. Configuração parcial (ex.: certificado sem senha) **falha** o job
+com diagnóstico, para nunca sair um instalador "quase assinado" em silêncio.
+Nenhum certificado, senha ou chave fica neste repositório — só os nomes dos
+secrets abaixo. A decisão de compra é do André; nada foi comprado nesta
+tarefa. (Azure Artifact Signing não atende organizações no Brasil, por isso
+a rota Windows é certificado OV com chave em HSM em nuvem ou `.p12`.)
+
+### Secrets que faltam cadastrar (só os nomes)
+
+| Sistema | Secret | O que é |
+|---|---|---|
+| macOS | `MAC_CSC_LINK` | Certificado Developer ID Application (`.p12`) em base64 |
+| macOS | `MAC_CSC_KEY_PASSWORD` | Senha do `.p12` |
+| macOS | `APPLE_API_KEY_P8_BASE64` | Chave de API do App Store Connect (`.p8`) em base64, para notarizar |
+| macOS | `APPLE_API_KEY_ID` | ID da chave de API |
+| macOS | `APPLE_API_ISSUER` | Issuer ID da conta Apple Developer |
+| Windows | `WIN_SIGN_COMMAND` | Comando de assinatura via HSM em nuvem com `{file}` no lugar do arquivo (rota preferida p/ OV; ver `scripts/assinatura-windows.js`) |
+| Windows | `WIN_CSC_LINK` | Alternativa ao HSM: certificado OV (`.p12`) em base64 |
+| Windows | `WIN_CSC_KEY_PASSWORD` | Senha do `.p12` Windows |
+| Linux | — | Sem assinatura; vale o checksum SHA-256 |
+
+No Mac a assinatura usa hardened runtime + entitlements
+(`build/entitlements.mac.plist`) e a notarização usa a chave de API (sem
+senha de Apple ID). Mesmo assinado, instalador novo mostra aviso do
+SmartScreen no Windows até ganhar reputação de downloads — assinatura não
+promete o fim imediato do alerta.
+
+### Instalação enquanto não houver assinatura (restaurante)
+
+Confira primeiro o checksum SHA-256 do instalador (seção de instaladores
+acima). Depois:
+
+**Windows (SmartScreen):**
+
+1. Abra o instalador `.exe`.
+2. Na tela azul "O Windows protegeu o seu PC", clique em **Mais informações**.
+3. Clique em **Executar assim mesmo** e siga o instalador.
+
+**macOS (Gatekeeper):**
+
+1. Abra o `.dmg` e arraste o aplicativo para **Aplicativos**.
+2. Na primeira abertura, se o macOS bloquear, abra **Ajustes do Sistema →
+   Privacidade e Segurança**.
+3. Na seção de segurança, clique em **Abrir mesmo assim** ao lado do aviso
+   do aplicativo e confirme.
+
+**Linux:** AppImage precisa de permissão de execução
+(`chmod +x <arquivo>.AppImage`); o `.deb` instala com
+`sudo apt install ./<arquivo>.deb`.

@@ -6,6 +6,7 @@ const { isAllowedNavigation, classifyShortcut } = require('./navigation');
 const { InactivityController } = require('./inactivity');
 const { RetryController, probeUrlReachable } = require('./retry');
 const { clearCustomerSession } = require('./session-cleaner');
+const { ERROR_MESSAGES: IFOOD_ERROR_MESSAGES } = require('./ifood-service');
 
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 const ERROR_HTML_PATH = path.join(RENDERER_DIR, 'error.html');
@@ -24,10 +25,11 @@ function isFromFileUrl(event, expectedFileUrl) {
 }
 
 class KioskController {
-  constructor({ app, config, iconPath }) {
+  constructor({ app, config, iconPath, ifoodService = null }) {
     this.app = app;
     this.config = config;
     this.iconPath = iconPath;
+    this.ifoodService = ifoodService;
 
     this.window = null;
     this.adminWindow = null;
@@ -376,8 +378,8 @@ class KioskController {
       resizable: false,
       minimizable: false,
       maximizable: false,
-      width: 440,
-      height: 310,
+      width: 480,
+      height: 680,
       backgroundColor: '#0f172a',
       title: 'Saída Administrativa — Appetito Totem',
       webPreferences: {
@@ -450,7 +452,10 @@ class KioskController {
       if (!this.window || event.sender !== this.window.webContents || !isFromFileUrl(event, ERROR_FILE_URL)) {
         return null;
       }
-      return this.retryController.getState();
+      return {
+        ...this.retryController.getState(),
+        ifoodQueuePending: this.ifoodService ? this.ifoodService.getStatus().queuePending : 0,
+      };
     };
 
     const handleGetConfigErrors = (event) => {
@@ -511,12 +516,66 @@ class KioskController {
       this._closeAdminExitModal();
     };
 
+    const isAdminSender = (event) =>
+      Boolean(
+        this.adminWindow &&
+          event.sender === this.adminWindow.webContents &&
+          isFromFileUrl(event, ADMIN_EXIT_FILE_URL),
+      );
+    const ifoodResult = (promise) =>
+      Promise.resolve(promise)
+        .then((value) => ({ ok: true, ...(value || {}) }))
+        .catch((error) => ({
+          ok: false,
+          code: (error && error.code) || 'ifood_error',
+          message:
+            (error && IFOOD_ERROR_MESSAGES[error.code]) ||
+            (error && error.message && !String(error.message).includes('_')
+              ? error.message
+              : 'Não foi possível concluir a operação do iFood.'),
+        }));
+    const guardIfood = (event) => isAdminSender(event) && this.ifoodService;
+    const handleIfoodGetStatus = (event) => {
+      if (!guardIfood(event)) return null;
+      return this.ifoodService.getStatus();
+    };
+    const handleIfoodStartAuthorization = (event) => {
+      if (!guardIfood(event)) return { ok: false, message: 'Solicitação não autorizada.' };
+      return ifoodResult(this.ifoodService.startAuthorization());
+    };
+    const handleIfoodCompleteAuthorization = (event, code) => {
+      if (!guardIfood(event)) return { ok: false, message: 'Solicitação não autorizada.' };
+      return ifoodResult(this.ifoodService.completeAuthorization(code));
+    };
+    const handleIfoodSaveCredentials = (event, clientId, clientSecret) => {
+      if (!guardIfood(event)) return { ok: false, message: 'Solicitação não autorizada.' };
+      return ifoodResult(
+        Promise.resolve().then(() =>
+          this.ifoodService.setAppCredentials(clientId, clientSecret),
+        ),
+      );
+    };
+    const handleIfoodSaveNucleoToken = (event, token) => {
+      if (!guardIfood(event)) return { ok: false, message: 'Solicitação não autorizada.' };
+      return ifoodResult(
+        Promise.resolve().then(() => {
+          this.ifoodService.setNucleoToken(token);
+          return this.ifoodService.refreshContext();
+        }),
+      );
+    };
+
     ipcMain.on('totem:user-activity', onActivity);
     ipcMain.on('totem:retry-now', onRetryNow);
     ipcMain.on('totem:admin-cancel', onAdminCancel);
     ipcMain.handle('totem:get-error-state', handleGetErrorState);
     ipcMain.handle('totem:get-config-errors', handleGetConfigErrors);
     ipcMain.handle('totem:admin-verify-exit', handleAdminVerifyExit);
+    ipcMain.handle('totem:ifood-get-status', handleIfoodGetStatus);
+    ipcMain.handle('totem:ifood-start-authorization', handleIfoodStartAuthorization);
+    ipcMain.handle('totem:ifood-complete-authorization', handleIfoodCompleteAuthorization);
+    ipcMain.handle('totem:ifood-save-credentials', handleIfoodSaveCredentials);
+    ipcMain.handle('totem:ifood-save-nucleo-token', handleIfoodSaveNucleoToken);
 
     this._ipcCleanup.push(
       () => ipcMain.removeListener('totem:user-activity', onActivity),
@@ -525,11 +584,17 @@ class KioskController {
       () => ipcMain.removeHandler('totem:get-error-state'),
       () => ipcMain.removeHandler('totem:get-config-errors'),
       () => ipcMain.removeHandler('totem:admin-verify-exit'),
+      () => ipcMain.removeHandler('totem:ifood-get-status'),
+      () => ipcMain.removeHandler('totem:ifood-start-authorization'),
+      () => ipcMain.removeHandler('totem:ifood-complete-authorization'),
+      () => ipcMain.removeHandler('totem:ifood-save-credentials'),
+      () => ipcMain.removeHandler('totem:ifood-save-nucleo-token'),
     );
   }
 
   dispose() {
     this.disposed = true;
+    if (this.ifoodService) this.ifoodService.stop();
     this.inactivityController.dispose();
     this.retryController.stop();
     for (const cleanup of this._ipcCleanup) {

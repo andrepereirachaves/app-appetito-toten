@@ -84,6 +84,33 @@
       opacity: 0.6;
       cursor: wait;
     }
+    .ifood {
+      border-top: 1px solid #334155;
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .ifood h2 { font-size: 16px; }
+    .ifood .code {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #f8fafc;
+    }
+    .ifood input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+    }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
@@ -103,6 +130,53 @@
       <button id="cancel-btn" class="btn-cancel" type="button">Cancelar</button>
       <button id="submit-btn" class="btn-submit" type="submit">Sair do Totem</button>
     </div>
+    <section class="ifood" aria-live="polite">
+      <h2>iFood (local)</h2>
+      <p id="ifood-status">Carregando status da integração…</p>
+      <p id="ifood-error" class="error" role="alert"></p>
+      <button id="ifood-start-auth" class="btn-secondary" type="button">
+        Autorizar / reautorizar loja
+      </button>
+      <div id="ifood-user-code-box" hidden>
+        <p>Código para o Portal do Parceiro do iFood:</p>
+        <p class="code" id="ifood-user-code"></p>
+        <p id="ifood-verification-url"></p>
+        <input
+          id="ifood-auth-code"
+          type="text"
+          autocomplete="off"
+          placeholder="Código de autorização recebido no portal"
+        />
+        <button id="ifood-complete-auth" class="btn-secondary" type="button">
+          Concluir autorização
+        </button>
+      </div>
+      <input
+        id="ifood-client-id"
+        type="text"
+        autocomplete="off"
+        placeholder="Client ID do aplicativo iFood distribuído"
+      />
+      <input
+        id="ifood-client-secret"
+        type="password"
+        autocomplete="off"
+        placeholder="Client Secret (vai para o cofre do sistema)"
+      />
+      <button id="ifood-save-credentials" class="btn-secondary" type="button">
+        Salvar credenciais no cofre
+      </button>
+      <input
+        id="ifood-nucleo-token"
+        type="password"
+        autocomplete="off"
+        placeholder="Token de acesso ao núcleo Appetito"
+      />
+      <button id="ifood-save-nucleo-token" class="btn-secondary" type="button">
+        Salvar token do núcleo no cofre
+      </button>
+      <p id="ifood-message" role="status"></p>
+    </section>
   </form>
   <script src="./admin-exit.js"></script>
 </body>

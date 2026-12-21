@@ -1,8 +1,9 @@
 const path = require('node:path');
-const { app, Menu } = require('electron');
+const { app, Menu, safeStorage } = require('electron');
 const { loadLocalEnv } = require('./env-loader');
 const { loadConfig } = require('./config');
 const { KioskController } = require('./kiosk-window');
+const { createLocalIfoodService } = require('./ifood-bootstrap');
 
 app.setName('Appetito Totem');
 
@@ -55,8 +56,24 @@ if (!hasSingleInstanceLock) {
       userDataDir: app.getPath('userData'),
     });
 
+    // iFood distribuído local (OC-08B): roda no processo principal, sem
+    // sair do modo quiosque. Falha aqui nunca impede o totem de abrir.
+    let ifoodService;
+    try {
+      const created = createLocalIfoodService({
+        userDataDir: app.getPath('userData'),
+        safeStorage,
+        env: process.env,
+        configData: { apiUrl: config.apiUrl, ifoodMerchantId: config.ifoodMerchantId },
+      });
+      ifoodService = created.service;
+      ifoodService.start();
+    } catch {
+      ifoodService = null;
+    }
+
     const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
-    controller = new KioskController({ app, config, iconPath });
+    controller = new KioskController({ app, config, iconPath, ifoodService });
     await controller.start();
   });
 }

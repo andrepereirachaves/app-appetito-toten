@@ -1,5 +1,6 @@
 (function initErrorScreen() {
   const statusEl = document.getElementById('retry-status');
+  const ifoodQueueEl = document.getElementById('ifood-queue-status');
   const buttonEl = document.getElementById('retry-btn');
 
   function renderState(state) {
@@ -12,6 +13,13 @@
       return;
     }
     buttonEl.disabled = false;
+    if (ifoodQueueEl) {
+      const pending = Number(state.ifoodQueuePending) || 0;
+      ifoodQueueEl.textContent =
+        pending > 0
+          ? `Pedidos iFood guardados localmente: ${pending} aguardando sincronização.`
+          : '';
+    }
     const secs = Number(state.remainingSeconds) || 0;
     const unit = secs === 1 ? 'segundo' : 'segundos';
     statusEl.textContent = `Nova tentativa automática em ${secs} ${unit}...`;

@@ -2,8 +2,7 @@
 
 Casca Electron em modo quiosque do **Appetito Totem**. Exibe o cardápio web do restaurante (`app-appetito-cardapio-frontend`) em tela cheia com isolamento de segurança, retorno automático à tela inicial por inatividade (com limpeza completa de carrinho, cookies e sessão do cliente anterior), tela amigável para falta de conexão e saída administrativa protegida por senha em hash.
 
-> **Arquitetura:** O totem **não** se conecta diretamente ao Supabase e **não** armazena segredos ou credenciais de provedores. Ele apenas exibe o cardápio web do restaurante, que se comunica com o núcleo (`app-appetito-backend`).
-> A integração distribuída local com o iFood (**OC-08B**) será acoplada futuramente no processo principal modular (`src/main/`).
+> **Arquitetura:** O totem **não** se conecta diretamente ao Supabase. Ele exibe o cardápio web do restaurante, que se comunica com o núcleo (`app-appetito-backend`). Desde a **OC-08B**, o processo principal também roda a integração iFood distribuída local (seção abaixo), com segredos somente no cofre do sistema operacional.
 
 ---
 
@@ -37,6 +36,9 @@ Nenhuma URL de cardápio, slug de restaurante ou senha fica fixa no código ou n
 | `APPETITO_TOTEM_RETRY_SECONDS` | Intervalo (em segundos) entre tentativas automáticas quando offline ou cardápio fora do ar | `10` |
 | `APPETITO_TOTEM_ADMIN_PASSWORD_HASH` | Hash `scrypt` da senha administrativa para sair do quiosque | *(vazio — saída bloqueada)* |
 | `APPETITO_TOTEM_CONFIG_PATH` | Caminho opcional para o arquivo `config.json` local | `<userData>/config.json` |
+| `APPETITO_API_URL` | URL do núcleo Appetito para sincronização do iFood local (https; http só em loopback) | *(vazio)* |
+| `IFOOD_MERCHANT_ID` | Id da loja iFood vinculada (não é segredo) | *(vazio)* |
+| `IFOOD_DISTRIBUTED_CLIENT_ID` / `IFOOD_DISTRIBUTED_CLIENT_SECRET` | Credenciais do aplicativo iFood distribuído; se presentes, são importadas para o cofre do sistema | *(vazio)* |
 
 ### Caminho padrão do `config.json` em produção
 
@@ -109,6 +111,66 @@ A senha nunca é salva em texto puro. Apenas o hash `scrypt` (`scrypt$<saltHex>$
 - **Sem internet / cardápio fora do ar:** Exibe tela amigável em português sem detalhes técnicos, com nova tentativa automática a cada `APPETITO_TOTEM_RETRY_SECONDS` (padrão: `10` segundos) e botão **Tentar novamente**. Ao restabelecer a conexão, limpa a sessão e carrega a tela inicial.
 
 ---
+
+## iFood distribuído local (OC-08B)
+
+O totem roda o modelo **distribuído** do iFood na máquina do restaurante (o
+modelo centralizado continua no núcleo), sem sair do modo quiosque. Módulos
+em `src/main/ifood-*.js`, compartilhados com o desktop:
+
+- **Autorização oficial** pela tela administrativa (mesma janela da senha de
+  saída): gera o `userCode` para o responsável autorizar no Portal do
+  Parceiro, recebe o `authorizationCode` e troca por access/refresh token,
+  renovando antes de expirar. Refresh inválido pede reautorização com
+  mensagem clara, sem travar o totem.
+- **Polling** de eventos da própria loja a cada 30 segundos com
+  acknowledgment (sem webhook: a máquina local não tem URL pública). Evento
+  repetido não duplica pedido nem ação.
+- **Anti-duplicação**: por loja, só um consumidor comanda as ações do
+  pedido iFood por vez, conforme o modo configurado no núcleo. Em modo
+  centralizado, o totem só recebe/registra/mostra; em modo local, o serviço
+  comanda confirmar/cancelar (motivo oficial; inválido = 422)/pronto/
+  despachar respeitando o estado e de forma idempotente (conflito de
+  modo/estado = 409). As ações são comandadas pelo serviço local; a tela de
+  operação de pedidos é o painel/desktop.
+- **Fila local persistente** de sincronização com o núcleo
+  (`ifood-sync-queue.json`): sem internet, o totem continua em quiosque, a
+  tela offline mostra quantos itens aguardam sincronização e o envio
+  acontece depois, sem duplicar.
+- **Segredos só no cofre do sistema** (`safeStorage` do Electron, arquivo
+  `ifood-vault.json` apenas com texto cifrado): tokens do iFood, client
+  secret e token do núcleo nunca vão para arquivo comum, log, cardápio ou
+  núcleo. Sem cofre disponível, a gravação é recusada.
+- **Status** na tela administrativa: loja vinculada, modo, autorização,
+  último evento, último erro em linguagem simples, fila pendente e
+  reautorização.
+
+Configuração não secreta: `APPETITO_API_URL`/`apiUrl` e
+`IFOOD_MERCHANT_ID`/`ifoodMerchantId` (ambiente ou `config.json`).
+Credenciais do aplicativo distribuído: cadastrar pela tela administrativa,
+direto no cofre (ou provisionar por `IFOOD_DISTRIBUTED_CLIENT_ID`/
+`IFOOD_DISTRIBUTED_CLIENT_SECRET`, importadas para o cofre).
+
+### Contrato que falta no núcleo (pendência externa)
+
+Na data desta tarefa o backend **não** tem endpoint de sincronização local:
+`GET /internal/ifood/status` devolve o modo, mas não o `merchant_id`, e não
+há rota para receber eventos/ações do aplicativo local. O cliente local já
+está implementado contra este contrato proposto, e a fila segura os itens
+até ele existir (nada é enviado ao Supabase direto):
+
+- `GET /internal/ifood/local/context` → `{ merchant_id, order_mode }`
+- `POST /internal/ifood/local/events` com
+  `{ event_id, event_type, merchant_id, external_order_id, event, order? }`,
+  idempotente por `event_id`
+- `POST /internal/ifood/local/orders/{external_order_id}/actions/{action}`
+  com `{ reason_code? }`, idempotente por (restaurante, pedido, ação) e
+  409 se o modo não for local
+
+Também falta o núcleo emitir um token de acesso para o aplicativo local
+(hoje cadastrado manualmente na tela administrativa e guardado no cofre).
+**Homologação do aplicativo distribuído no iFood é externa e segue
+pendente**: tudo aqui foi testado com mocks, sem rede nem credencial real.
 
 ## Testes e lint
 

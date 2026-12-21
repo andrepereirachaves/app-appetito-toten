@@ -3,5 +3,7 @@
   "restaurantSlug": "",
   "inactivitySeconds": 90,
   "retrySeconds": 10,
-  "adminPasswordHash": ""
+  "adminPasswordHash": "",
+  "apiUrl": "",
+  "ifoodMerchantId": ""
 }

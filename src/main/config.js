@@ -159,6 +159,9 @@ function loadConfig({ env = process.env, userDataDir = '' } = {}) {
     errors.push(retryResult.error);
   }
 
+  const rawApiUrl = pickConfigValue(env.APPETITO_API_URL, fileData.apiUrl);
+  const rawIfoodMerchantId = pickConfigValue(env.IFOOD_MERCHANT_ID, fileData.ifoodMerchantId);
+
   const adminPasswordHash = typeof rawAdminHash === 'string' ? rawAdminHash.trim() : '';
   if (adminPasswordHash !== '' && !isValidPasswordHash(adminPasswordHash)) {
     errors.push('Hash da senha administrativa inválido. Gere novamente com npm run hash-password.');
@@ -180,6 +183,11 @@ function loadConfig({ env = process.env, userDataDir = '' } = {}) {
     retryMs: (retryResult.seconds || DEFAULT_RETRY_SECONDS) * 1000,
     adminPasswordHash: isValidPasswordHash(adminPasswordHash) ? adminPasswordHash : '',
     hasAdminPassword: isValidPasswordHash(adminPasswordHash),
+    // iFood distribuído local (OC-08B): valores não secretos; a validação da
+    // URL do núcleo acontece em ifood-bootstrap.js. Segredos nunca vêm daqui.
+    apiUrl: typeof rawApiUrl === 'string' ? rawApiUrl.trim() : '',
+    ifoodMerchantId:
+      typeof rawIfoodMerchantId === 'string' ? rawIfoodMerchantId.trim() : '',
   };
 }
 

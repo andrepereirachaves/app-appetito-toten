@@ -13,7 +13,7 @@
     "lint": "eslint src test",
     "hash-password": "node src/cli/hash-password.js",
     "test": "node --test test/*.test.js",
-    "test:unit": "node --test test/config.test.js test/auth.test.js test/navigation.test.js test/inactivity.test.js test/retry.test.js",
+    "test:unit": "node --test test/config.test.js test/auth.test.js test/navigation.test.js test/inactivity.test.js test/retry.test.js test/ifood.test.js",
     "test:e2e": "node --test test/kiosk.e2e.test.js",
     "build": "electron-builder --dir",
     "dist": "electron-builder",

@@ -4,6 +4,7 @@ const { loadLocalEnv } = require('./env-loader');
 const { loadConfig } = require('./config');
 const { KioskController } = require('./kiosk-window');
 const { createLocalIfoodService } = require('./ifood-bootstrap');
+const { AppearanceService } = require('./appearance');
 
 app.setName('Appetito Totem');
 
@@ -72,8 +73,23 @@ if (!hasSingleInstanceLock) {
       ifoodService = null;
     }
 
+    // Aparência do canal totem: só leitura do núcleo (APPETITO_API_URL, a
+    // mesma variável da OC-08B) + cache local. Configurar é no
+    // painel/desktop; o totem apenas aplica nas telas próprias. Falha aqui
+    // nunca impede o totem de abrir (cai para cache/padrão).
+    let appearanceService;
+    try {
+      appearanceService = new AppearanceService({
+        apiUrl: config.apiUrl,
+        slug: config.restaurantSlug || '',
+        cachePath: path.join(app.getPath('userData'), 'appearance-cache.json'),
+      });
+    } catch {
+      appearanceService = null;
+    }
+
     const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
-    controller = new KioskController({ app, config, iconPath, ifoodService });
+    controller = new KioskController({ app, config, iconPath, ifoodService, appearanceService });
     await controller.start();
   });
 }

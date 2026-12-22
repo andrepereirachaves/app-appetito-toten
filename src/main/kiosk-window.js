@@ -7,6 +7,7 @@ const { InactivityController } = require('./inactivity');
 const { RetryController, probeUrlReachable } = require('./retry');
 const { clearCustomerSession } = require('./session-cleaner');
 const { ERROR_MESSAGES: IFOOD_ERROR_MESSAGES } = require('./ifood-service');
+const { canApplyAppearance, tokensForAppearance } = require('./appearance');
 
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 const ERROR_HTML_PATH = path.join(RENDERER_DIR, 'error.html');
@@ -25,11 +26,22 @@ function isFromFileUrl(event, expectedFileUrl) {
 }
 
 class KioskController {
-  constructor({ app, config, iconPath, ifoodService = null }) {
+  constructor({ app, config, iconPath, ifoodService = null, appearanceService = null }) {
     this.app = app;
     this.config = config;
     this.iconPath = iconPath;
     this.ifoodService = ifoodService;
+    this.appearanceService = appearanceService;
+    // Aparência aplicada nas telas próprias e a pendente: troca de tema
+    // nunca acontece no meio de um pedido (viewMode "menu"); fica pendente
+    // até a tela inicial/ocioso ou uma tela própria.
+    this.appliedAppearance = appearanceService
+      ? appearanceService.getCurrent()
+      : tokensForAppearance(null);
+    this.pendingAppearance = null;
+    if (appearanceService) {
+      appearanceService.onChange = (state) => this.handleAppearanceChange(state);
+    }
 
     this.window = null;
     this.adminWindow = null;
@@ -65,9 +77,65 @@ class KioskController {
     this.adminExitAuthorized = true;
   }
 
+  /** Nova aparência vinda do núcleo: aplica já ou deixa pendente. */
+  handleAppearanceChange(state) {
+    if (this.disposed || !state) {
+      return;
+    }
+    const adminWindowOpen = Boolean(this.adminWindow && !this.adminWindow.isDestroyed());
+    if (canApplyAppearance({ viewMode: this.viewMode, adminWindowOpen })) {
+      this._applyAppearance(state);
+    } else {
+      this.pendingAppearance = state;
+    }
+  }
+
+  /** Aplica a pendente quando o totem volta a um momento seguro. */
+  _applyPendingAppearance() {
+    if (!this.pendingAppearance) {
+      return;
+    }
+    const adminWindowOpen = Boolean(this.adminWindow && !this.adminWindow.isDestroyed());
+    if (!canApplyAppearance({ viewMode: this.viewMode, adminWindowOpen })) {
+      return;
+    }
+    const pending = this.pendingAppearance;
+    this.pendingAppearance = null;
+    this._applyAppearance(pending);
+  }
+
+  _applyAppearance(state) {
+    this.appliedAppearance = state;
+    const background = state.tokens && state.tokens['--app-bg'];
+    if (background) {
+      if (this.window && !this.window.isDestroyed()) {
+        this.window.setBackgroundColor(background);
+      }
+      if (this.adminWindow && !this.adminWindow.isDestroyed()) {
+        this.adminWindow.setBackgroundColor(background);
+      }
+    }
+    // Só as telas próprias locais recebem os tokens; nada é injetado na
+    // página remota do cardápio (que já vem temada pelo cardápio web).
+    if (
+      this.window &&
+      !this.window.isDestroyed() &&
+      (this.viewMode === 'offline' || this.viewMode === 'config-error')
+    ) {
+      this.window.webContents.send('totem:appearance-changed', state);
+    }
+    if (this.adminWindow && !this.adminWindow.isDestroyed()) {
+      this.adminWindow.webContents.send('totem:appearance-changed', state);
+    }
+  }
+
   async start() {
     this._registerIpcHandlers();
     this.window = this._createKioskWindow();
+    if (this.appearanceService) {
+      // Busca inicial + polling no núcleo; falha mantém cache/padrão.
+      this.appearanceService.start();
+    }
 
     if (!this.config.isValid) {
       await this._showConfigErrorScreen();
@@ -90,7 +158,7 @@ class KioskController {
       maximizable: false,
       resizable: false,
       movable: false,
-      backgroundColor: '#111827',
+      backgroundColor: this.appliedAppearance.tokens['--app-bg'],
       show: true,
       webPreferences: {
         preload: KIOSK_PRELOAD_PATH,
@@ -301,6 +369,13 @@ class KioskController {
       }
 
       this.viewMode = 'menu';
+      // Tela inicial do próximo atendimento: momento seguro para a troca
+      // visual pendente (a casca muda; o cardápio já vem temado da web).
+      if (this.pendingAppearance) {
+        const pending = this.pendingAppearance;
+        this.pendingAppearance = null;
+        this._applyAppearance(pending);
+      }
       this.inactivityController.resume({ rearm: false });
     } catch {
       this.isResetting = false;
@@ -320,6 +395,7 @@ class KioskController {
     }
 
     this.viewMode = 'offline';
+    this._applyPendingAppearance();
     this.inactivityController.pause();
     this.inactivityController.reset();
 
@@ -341,6 +417,7 @@ class KioskController {
     }
 
     this.viewMode = 'config-error';
+    this._applyPendingAppearance();
     this.inactivityController.pause();
     this.retryController.stop();
 
@@ -369,6 +446,11 @@ class KioskController {
     }
 
     this.inactivityController.pause();
+    if (this.pendingAppearance) {
+      const pending = this.pendingAppearance;
+      this.pendingAppearance = null;
+      this._applyAppearance(pending);
+    }
 
     const modal = new BrowserWindow({
       parent: this.window,
@@ -380,7 +462,7 @@ class KioskController {
       maximizable: false,
       width: 480,
       height: 680,
-      backgroundColor: '#0f172a',
+      backgroundColor: this.appliedAppearance.tokens['--app-bg'],
       title: 'Saída Administrativa — Appetito Totem',
       webPreferences: {
         preload: ADMIN_PRELOAD_PATH,
@@ -456,6 +538,21 @@ class KioskController {
         ...this.retryController.getState(),
         ifoodQueuePending: this.ifoodService ? this.ifoodService.getStatus().queuePending : 0,
       };
+    };
+
+    const handleGetAppearance = (event) => {
+      const fromKioskLocalScreen =
+        this.window &&
+        event.sender === this.window.webContents &&
+        (isFromFileUrl(event, ERROR_FILE_URL) || isFromFileUrl(event, CONFIG_ERROR_FILE_URL));
+      const fromAdminScreen =
+        this.adminWindow &&
+        event.sender === this.adminWindow.webContents &&
+        isFromFileUrl(event, ADMIN_EXIT_FILE_URL);
+      if (!fromKioskLocalScreen && !fromAdminScreen) {
+        return null;
+      }
+      return this.appliedAppearance;
     };
 
     const handleGetConfigErrors = (event) => {
@@ -570,6 +667,7 @@ class KioskController {
     ipcMain.on('totem:admin-cancel', onAdminCancel);
     ipcMain.handle('totem:get-error-state', handleGetErrorState);
     ipcMain.handle('totem:get-config-errors', handleGetConfigErrors);
+    ipcMain.handle('totem:get-appearance', handleGetAppearance);
     ipcMain.handle('totem:admin-verify-exit', handleAdminVerifyExit);
     ipcMain.handle('totem:ifood-get-status', handleIfoodGetStatus);
     ipcMain.handle('totem:ifood-start-authorization', handleIfoodStartAuthorization);
@@ -583,6 +681,7 @@ class KioskController {
       () => ipcMain.removeListener('totem:admin-cancel', onAdminCancel),
       () => ipcMain.removeHandler('totem:get-error-state'),
       () => ipcMain.removeHandler('totem:get-config-errors'),
+      () => ipcMain.removeHandler('totem:get-appearance'),
       () => ipcMain.removeHandler('totem:admin-verify-exit'),
       () => ipcMain.removeHandler('totem:ifood-get-status'),
       () => ipcMain.removeHandler('totem:ifood-start-authorization'),
@@ -594,6 +693,7 @@ class KioskController {
 
   dispose() {
     this.disposed = true;
+    if (this.appearanceService) this.appearanceService.stop();
     if (this.ifoodService) this.ifoodService.stop();
     this.inactivityController.dispose();
     this.retryController.stop();

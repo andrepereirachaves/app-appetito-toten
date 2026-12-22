@@ -172,6 +172,38 @@ Também falta o núcleo emitir um token de acesso para o aplicativo local
 **Homologação do aplicativo distribuído no iFood é externa e segue
 pendente**: tudo aqui foi testado com mocks, sem rede nem credencial real.
 
+## Aparência (layout + tema do canal totem)
+
+A configuração de aparência é feita **só no painel**
+(`app-appetito-frontend`) ou no **desktop** — não há tela de configuração
+de aparência no totem. O totem apenas lê a escolha do canal `totem` no
+núcleo e aplica o tema nas telas próprias (offline, erro de configuração e
+administrativa); o cardápio exibido no quiosque já vem temado pelo cardápio
+web e nada é injetado na página remota.
+
+- **Fonte:** `GET {APPETITO_API_URL}/public/appearance/{slug}` no núcleo
+  (mesma variável da OC-08B; https, http só em loopback). Nunca Supabase
+  direto. Contrato: `{ version: 1, restaurant: { name, slug }, channels:
+  { totem: { layout, theme, custom } } }`.
+- **Temas:** `claro`, `preto-laranja`, `azul-marca`, `sorveteria`,
+  `lista-pratica`, `preto-premium`, `brasa`, `promocoes`, `chef` e
+  `monte-seu-prato`, como tokens CSS (`--app-*`) em `src/main/appearance.js`.
+  Layouts `layout-01` a `layout-10` são registrados e expostos às telas
+  próprias (`data-layout`); a estrutura do cardápio é do cardápio web.
+- **Cores personalizadas por componente:** `custom` pode trazer
+  `primary_color`, `background_color`, `surface_color`, `text_color`,
+  `header_color` e `accent_color` em hex `#RRGGBB`. O tema preset é a base
+  e cada cor válida sobrescreve o token correspondente; cor inválida é
+  ignorada (fallback ao tema).
+- **Atualização:** busca ao iniciar e polling a cada 60 segundos. A troca
+  visual **nunca acontece no meio de um pedido**: com o cardápio aberto, a
+  nova aparência fica pendente e só é aplicada na tela inicial do próximo
+  atendimento ou numa tela própria.
+- **Offline/fallback:** a última configuração válida fica em
+  `appearance-cache.json` na pasta de dados do usuário e é usada sem rede.
+  Sem cache ou com resposta inválida/tema desconhecido, vale o padrão
+  `layout-01` + tema `claro` — a tela nunca quebra por aparência.
+
 ## Testes e lint
 
 ```bash

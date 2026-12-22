@@ -23,6 +23,16 @@ if (window.location.protocol === 'file:') {
     },
     getConfigErrors: () => ipcRenderer.invoke('totem:get-config-errors'),
   });
+  // Aparência (tema do canal totem) só nas telas próprias locais (file:);
+  // nada é exposto ao cardápio web remoto.
+  contextBridge.exposeInMainWorld('totemAppearance', {
+    getAppearance: () => ipcRenderer.invoke('totem:get-appearance'),
+    onAppearanceChanged: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('totem:appearance-changed', listener);
+      return () => ipcRenderer.removeListener('totem:appearance-changed', listener);
+    },
+  });
 } else {
   // Conteudo web externo: nao expoe nenhuma API no window (contextIsolation ativo).
   for (const eventName of ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll']) {

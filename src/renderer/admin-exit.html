@@ -12,8 +12,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--app-bg, #f8fafc);
+      color: var(--app-text, #111827);
       height: 100vh;
       display: flex;
       align-items: center;
@@ -23,9 +23,10 @@
     }
     form {
       width: 100%;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 18px;
+      background: var(--app-surface, #ffffff);
+      border: 1px solid var(--app-border, #cbd5e1);
+      border-top: 8px solid var(--app-header, #c2410c);
+      border-radius: var(--app-radius, 18px);
       padding: 24px;
       display: flex;
       flex-direction: column;
@@ -37,24 +38,24 @@
     }
     p {
       font-size: 13px;
-      color: #cbd5e1;
+      color: var(--app-text-muted, #475569);
       line-height: 1.4;
     }
     input[type="password"] {
       width: 100%;
       padding: 12px 14px;
       border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
+      border: 1px solid var(--app-border, #cbd5e1);
+      background: var(--app-bg, #f8fafc);
+      color: var(--app-text, #111827);
       font-size: 15px;
       outline: none;
     }
     input[type="password"]:focus {
-      border-color: #fb923c;
+      border-color: var(--app-accent, #0369a1);
     }
     .error {
-      color: #fca5a5;
+      color: var(--app-error, #b91c1c);
       font-size: 13px;
       min-height: 18px;
     }
@@ -73,19 +74,20 @@
       cursor: pointer;
     }
     .btn-cancel {
-      background: #334155;
-      color: #f8fafc;
+      background: var(--app-bg, #f8fafc);
+      color: var(--app-text, #111827);
+      border: 1px solid var(--app-border, #cbd5e1);
     }
     .btn-submit {
-      background: #ea580c;
-      color: #ffffff;
+      background: var(--app-primary, #c2410c);
+      color: var(--app-on-primary, #ffffff);
     }
     button:disabled {
       opacity: 0.6;
       cursor: wait;
     }
     .ifood {
-      border-top: 1px solid #334155;
+      border-top: 1px solid var(--app-border, #cbd5e1);
       padding-top: 14px;
       display: flex;
       flex-direction: column;
@@ -97,19 +99,19 @@
       font-size: 24px;
       font-weight: 800;
       letter-spacing: 0.08em;
-      color: #f8fafc;
+      color: var(--app-text, #111827);
     }
     .ifood input[type="text"] {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
+      border: 1px solid var(--app-border, #cbd5e1);
+      background: var(--app-bg, #f8fafc);
+      color: var(--app-text, #111827);
       font-size: 14px;
       outline: none;
     }
-    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-secondary { background: var(--app-bg, #f8fafc); color: var(--app-text, #111827); border: 1px solid var(--app-border, #cbd5e1); }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -178,6 +180,7 @@
       <p id="ifood-message" role="status"></p>
     </section>
   </form>
+  <script src="./appearance.js"></script>
   <script src="./admin-exit.js"></script>
 </body>
 </html>

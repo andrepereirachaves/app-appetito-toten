@@ -13,4 +13,12 @@ contextBridge.exposeInMainWorld('totemAdmin', {
   ifoodSaveCredentials: (clientId, clientSecret) =>
     ipcRenderer.invoke('totem:ifood-save-credentials', clientId, clientSecret),
   ifoodSaveNucleoToken: (token) => ipcRenderer.invoke('totem:ifood-save-nucleo-token', token),
+  // Aparência: a tela administrativa só lê/aplica o tema; configurar é no
+  // painel/desktop, nunca no totem.
+  getAppearance: () => ipcRenderer.invoke('totem:get-appearance'),
+  onAppearanceChanged: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('totem:appearance-changed', listener);
+    return () => ipcRenderer.removeListener('totem:appearance-changed', listener);
+  },
 });
